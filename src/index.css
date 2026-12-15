@@ -1,0 +1,104 @@
+
+@import "tailwindcss";
+
+/* Basic reset */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  width: 100%;
+  margin: 0;
+}
+
+body {
+  min-width: 320px;
+  font-family: Inter, Arial, sans-serif;
+  background: #101014;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+input {
+  min-width: 0;
+}
+
+/* Prevent Vite starter styles from affecting the app */
+#root {
+  max-width: none;
+  padding: 0;
+  text-align: left;
+}
+
+/* ===== FocusFlow animations ===== */
+@keyframes ff-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(40px, -30px) scale(1.12); }
+  66%      { transform: translate(-30px, 30px) scale(0.95); }
+}
+
+@keyframes ff-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-10px); }
+}
+
+@keyframes ff-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ff-pop {
+  0%   { transform: scale(0.5); opacity: 0; }
+  60%  { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes ff-ring {
+  0%       { stroke-dashoffset: var(--c); }
+  75%, 100% { stroke-dashoffset: var(--t); }
+}
+
+@keyframes ff-shine {
+  0%   { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(260%) skewX(-20deg); }
+}
+
+@keyframes ff-pulse-dot {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); }
+  100% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); }
+}
+
+.ff-drift  { animation: ff-drift 14s ease-in-out infinite; }
+.ff-float  { animation: ff-float 5s ease-in-out infinite; }
+.ff-float-slow { animation: ff-float 7s ease-in-out infinite; }
+.ff-rise   { animation: ff-rise 0.6s ease-out both; }
+.ff-pop    { animation: ff-pop 0.4s ease-out both; }
+.ff-ring   { animation: ff-ring 6s ease-in-out infinite; }
+.ff-shine  { animation: ff-shine 5s ease-in-out infinite; }
+.ff-live   { animation: ff-pulse-dot 1.6s ease-out infinite; }
+
+.ff-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-drift, .ff-float, .ff-float-slow, .ff-rise,
+  .ff-pop, .ff-ring, .ff-shine, .ff-live {
+    animation: none !important;
+  }
+}
