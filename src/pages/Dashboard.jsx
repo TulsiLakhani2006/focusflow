@@ -1,8 +1,14 @@
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../lib/firebase";
+
+import {
+  addTask,
+  subscribeToTasks,
+  toggleTaskStatus
+} from "../services/taskService";
 
 import {
   Target,
@@ -25,12 +31,6 @@ import {
   Zap,
 } from "lucide-react";
 
-const initialTasks = [
-  { id: 1, title: "Complete project tasks", done: true, category: "Work" },
-  { id: 2, title: "Review daily schedule", done: true, category: "Personal" },
-  { id: 3, title: "Study new technologies", done: false, category: "Learning" },
-  { id: 4, title: "Prepare tomorrow's plan", done: false, category: "Work" },
-];
 
 const weeklyData = [
   { day: "Mon", value: 65 },
@@ -42,12 +42,14 @@ const weeklyData = [
   { day: "Sun", value: 80 },
 ];
 
+
 function Sidebar({ onLogout }) {
-  const [active, setActive] = useState("Dashboard");
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const navItems = [
-    { name: "Dashboard", icon: LayoutDashboard },
-    { name: "My Tasks", icon: CheckSquare },
+    { name: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
+    { name: "My Tasks", icon: CheckSquare, path: "/tasks" },
     { name: "Focus Timer", icon: Timer },
     { name: "My Progress", icon: TrendingUp },
     { name: "Achievements", icon: Trophy },
@@ -55,6 +57,7 @@ function Sidebar({ onLogout }) {
 
   return (
     <aside className="relative flex w-full flex-col overflow-hidden bg-[#0B0A2A] p-5 text-white lg:sticky lg:top-0 lg:h-screen lg:w-[250px] lg:shrink-0">
+
       <div className="ff-drift pointer-events-none absolute -left-20 top-20 h-64 w-64 rounded-full bg-indigo-600/40 blur-[80px]" />
       <div className="ff-grid pointer-events-none absolute inset-0" />
 
@@ -72,13 +75,18 @@ function Sidebar({ onLogout }) {
       <nav className="relative flex gap-2 overflow-x-auto lg:flex-col">
         {navItems.map((item) => {
           const Icon = item.icon;
+          const active = location.pathname === item.path;
 
           return (
             <button
               key={item.name}
-              onClick={() => setActive(item.name)}
+              onClick={() => {
+                if (item.path) {
+                  navigate(item.path);
+                }
+              }}
               className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm transition ${
-                active === item.name
+                active
                   ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-900/40"
                   : "text-indigo-200 hover:bg-white/10"
               }`}
@@ -108,6 +116,7 @@ function Sidebar({ onLogout }) {
     </aside>
   );
 }
+
 
 function StatCard({ title, value, subtitle, icon: Icon, color }) {
   const colors = {
@@ -168,13 +177,97 @@ function WeeklyChart() {
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [tasks, setTasks] = useState(initialTasks);
-  const [seconds, setSeconds] = useState(25 * 60);
+const [tasks, setTasks] = useState([]);
+const [loadingTasks, setLoadingTasks] = useState(true);
+const [taskError, setTaskError] = useState("");  const [seconds, setSeconds] = useState(25 * 60);
   const [running, setRunning] = useState(false);
+const [showTaskModal, setShowTaskModal] = useState(false);
+const [savingTask, setSavingTask] = useState(false);
+const [formError, setFormError] = useState("");
 
+const [formData, setFormData] = useState({
+  title: "",
+  description: "",
+  category: "Work",
+  priority: "Medium",
+  dueDate: ""
+});
   const user = auth.currentUser;
-  const completed = tasks.filter((task) => task.done).length;
-  const progress = Math.round((completed / tasks.length) * 100);
+
+const handleAddTask = async (e) => {
+  e.preventDefault();
+
+  if (!user?.uid) {
+    setFormError("Please login first.");
+    return;
+  }
+
+  if (!formData.title.trim()) {
+    setFormError("Task title is required.");
+    return;
+  }
+
+  try {
+    setSavingTask(true);
+    setFormError("");
+
+    await addTask(user.uid, {
+      ...formData,
+      title: formData.title.trim(),
+      description: formData.description.trim()
+    });
+
+    setFormData({
+      title: "",
+      description: "",
+      category: "Work",
+      priority: "Medium",
+      dueDate: ""
+    });
+
+    setShowTaskModal(false);
+
+  } catch (error) {
+    console.error("Error adding task:", error);
+    setFormError("Unable to save task. Please try again.");
+  } finally {
+    setSavingTask(false);
+  }
+};
+
+useEffect(() => {
+  if (!user?.uid) {
+    setLoadingTasks(false);
+    return;
+  }
+
+  setLoadingTasks(true);
+  setTaskError("");
+
+  const unsubscribe = subscribeToTasks(
+    user.uid,
+    (fetchedTasks) => {
+      setTasks(fetchedTasks);
+      setLoadingTasks(false);
+    },
+    (error) => {
+      console.error("Error fetching tasks:", error);
+      setTaskError("Unable to load tasks. Please try again.");
+      setLoadingTasks(false);
+    }
+  );
+
+  return () => unsubscribe();
+
+}, [user?.uid]);
+
+ const completed = tasks.filter((task) => task.done).length;
+
+const pending = tasks.length - completed;
+
+const progress = tasks.length > 0
+  ? Math.round((completed / tasks.length) * 100)
+  : 0;
 
   useEffect(() => {
     if (!running) return;
@@ -195,13 +288,22 @@ export default function Dashboard() {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
   const remainingSeconds = String(seconds % 60).padStart(2, "0");
 
-  const toggleTask = (id) => {
-    setTasks((previous) =>
-      previous.map((task) =>
-        task.id === id ? { ...task, done: !task.done } : task
-      )
+  
+const toggleTask = async (task) => {
+  if (!user?.uid) return;
+
+  try {
+    await toggleTaskStatus(
+      user.uid,
+      task.id,
+      task.done
     );
-  };
+  } catch (error) {
+    console.error("Error updating task status:", error);
+    alert("Unable to update task status.");
+  }
+};
+
 
   const handleLogout = async () => {
     try {
@@ -313,10 +415,16 @@ export default function Dashboard() {
                   Keep moving towards your goals
                 </p>
               </div>
-              <button className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold hover:bg-indigo-500">
-                <Plus size={15} />
-                Add Task
-              </button>
+              <button
+  onClick={() => {
+    setFormError("");
+    setShowTaskModal(true);
+  }}
+  className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold hover:bg-indigo-500"
+>
+  <Plus size={15} />
+  Add Task
+</button>
             </div>
 
             <div className="mb-5 h-2 overflow-hidden rounded-full bg-white/10">
@@ -327,11 +435,50 @@ export default function Dashboard() {
             </div>
 
             <div className="space-y-3">
-              {tasks.map((task) => (
+
+  {loadingTasks ? (
+    <p className="py-8 text-center text-indigo-300">
+      Loading your tasks...
+    </p>
+  ) : taskError ? (
+    <p className="py-8 text-center text-red-400">
+      {taskError}
+    </p>
+  ) : tasks.length === 0 ? (
+    <p className="py-8 text-center text-indigo-300">
+      No tasks yet. Click Add Task to get started!
+    </p>
+  ) : (
+    tasks.map((task) => (
+      <button
+        key={task.id}
+        onClick={() => toggleTask(task)}
+        className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.04] p-3 text-left transition hover:bg-white/10"
+      >
+        {task.done ? (
+          <CheckCircle2 className="shrink-0 text-emerald-400" size={20} />
+        ) : (
+          <Circle className="shrink-0 text-indigo-300" size={20} />
+        )}
+
+        <span className={`flex-1 text-sm ${
+          task.done ? "text-indigo-300 line-through" : "text-white"
+        }`}>
+          {task.title}
+        </span>
+
+        <span className="rounded-lg bg-white/10 px-2 py-1 text-[10px] text-indigo-200">
+          {task.category}
+        </span>
+      </button>
+    ))
+  )}
+
+</div>
+              {/* {tasks.map((task) => (
                 <button
                   key={task.id}
-                  onClick={() => toggleTask(task.id)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.04] p-3 text-left transition hover:bg-white/10"
+onClick={() => toggleTask(task)}                  className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.04] p-3 text-left transition hover:bg-white/10"
                 >
                   {task.done ? (
                     <CheckCircle2 className="shrink-0 text-emerald-400" size={20} />
@@ -349,9 +496,9 @@ export default function Dashboard() {
                     {task.category}
                   </span>
                 </button>
-              ))}
+              ))} */}
             </div>
-          </div>
+          
 
           {/* Focus timer */}
           <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur-xl">
@@ -431,6 +578,179 @@ export default function Dashboard() {
         <footer className="py-7 text-center text-xs text-indigo-400">
           Made with focus. Powered by FocusFlow.
         </footer>
+
+{/* ADD TASK MODAL */}
+{showTaskModal && (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+
+    <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#151333] p-6 shadow-2xl">
+
+      {/* Modal Header */}
+      <div className="mb-6 flex items-center justify-between">
+
+        <div>
+          <h2 className="text-xl font-bold text-white">
+            Create New Task
+          </h2>
+
+          <p className="mt-1 text-xs text-indigo-300">
+            Add a new task to your workspace.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowTaskModal(false)}
+          className="text-xl text-indigo-300 hover:text-white"
+        >
+          ✕
+        </button>
+
+      </div>
+
+      {/* Task Form */}
+      <form onSubmit={handleAddTask} className="space-y-4">
+
+        {/* Title */}
+        <div>
+          <label className="mb-2 block text-sm text-indigo-200">
+            Task Title *
+          </label>
+
+          <input
+            type="text"
+            placeholder="Enter task title"
+            value={formData.title}
+            required
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                title: e.target.value
+              })
+            }
+            className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="mb-2 block text-sm text-indigo-200">
+            Description
+          </label>
+
+          <textarea
+            rows="3"
+            placeholder="Describe your task..."
+            value={formData.description}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                description: e.target.value
+              })
+            }
+            className="w-full resize-none rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white outline-none focus:border-indigo-500"
+          />
+        </div>
+
+        {/* Category and Priority */}
+        <div className="grid grid-cols-2 gap-3">
+
+          <div>
+            <label className="mb-2 block text-sm text-indigo-200">
+              Category
+            </label>
+
+            <select
+              value={formData.category}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  category: e.target.value
+                })
+              }
+              className="w-full rounded-xl border border-white/10 bg-[#242044] p-3 text-sm text-white"
+            >
+              <option value="Work">Work</option>
+              <option value="Personal">Personal</option>
+              <option value="Learning">Learning</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm text-indigo-200">
+              Priority
+            </label>
+
+            <select
+              value={formData.priority}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  priority: e.target.value
+                })
+              }
+              className="w-full rounded-xl border border-white/10 bg-[#242044] p-3 text-sm text-white"
+            >
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+
+        </div>
+
+        {/* Due Date */}
+        <div>
+          <label className="mb-2 block text-sm text-indigo-200">
+            Due Date
+          </label>
+
+          <input
+            type="date"
+            value={formData.dueDate}
+            onChange={(e) =>
+              setFormData({
+                ...formData,
+                dueDate: e.target.value
+              })
+            }
+            className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white"
+          />
+        </div>
+
+        {/* Error */}
+        {formError && (
+          <p className="text-sm text-red-400">
+            {formError}
+          </p>
+        )}
+
+        {/* Buttons */}
+        <div className="flex justify-end gap-3 pt-3">
+
+          <button
+            type="button"
+            onClick={() => setShowTaskModal(false)}
+            className="rounded-xl border border-white/10 px-5 py-3 text-sm text-indigo-200 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={savingTask}
+            className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          >
+            {savingTask ? "Saving..." : "Save Task"}
+          </button>
+
+        </div>
+
+      </form>
+    </div>
+  </div>
+)}
+
       </main>
     </div>
   );
