@@ -1,20 +1,21 @@
+
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-export default function ProtectedRoute({ children }) {
+function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
+  // Wait until authentication is initialized
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#08071C] text-indigo-200">
-        Loading workspace...
-      </div>
-    );
+    return <div className="p-5 text-center">Loading...</div>;
   }
 
+  // Redirect unauthenticated users
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
   return children;
 }
+
+export default ProtectedRoute;

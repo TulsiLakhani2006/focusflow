@@ -1,83 +1,127 @@
+
 package com.focusflow.service;
+
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.focusflow.dto.TaskRequest;
 import com.focusflow.dto.TaskResponse;
 import com.focusflow.entity.Task;
 import com.focusflow.entity.User;
-import com.focusflow.exception.ApiException;
+import com.focusflow.exception.ResourceNotFoundException;
 import com.focusflow.repository.TaskRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
+import com.focusflow.repository.UserRepository;
 
 @Service
+@Transactional
 public class TaskService {
 
     private final TaskRepository taskRepository;
-    private final ProfileService profileService;
+    private final UserRepository userRepository;
 
-    public TaskService(TaskRepository taskRepository, ProfileService profileService) {
+    public TaskService(TaskRepository taskRepository,
+                       UserRepository userRepository) {
         this.taskRepository = taskRepository;
-        this.profileService = profileService;
+        this.userRepository = userRepository;
     }
 
+    // Get all tasks of logged-in user
     @Transactional(readOnly = true)
     public List<TaskResponse> listTasks(Long userId) {
-        return taskRepository.findByUserIdOrderByCreatedAtDesc(userId)
+
+        return taskRepository
+                .findAllByUser_IdOrderByCreatedAtDesc(userId)
                 .stream()
-                .map(TaskResponse::from)
+                .map(this::convertToResponse)
                 .toList();
     }
 
-    @Transactional
+    // Create new task
     public TaskResponse createTask(Long userId, TaskRequest request) {
-        User user = profileService.getUserOrThrow(userId);
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found")
+                );
+
         Task task = new Task();
+
         task.setUser(user);
-        applyFields(task, request);
-        task.setDone(request.done() != null ? request.done() : false);
-        return TaskResponse.from(taskRepository.save(task));
+        task.setTitle(request.getTitle().trim());
+        task.setDescription(request.getDescription());
+        task.setCategory(request.getCategory());
+        task.setPriority(request.getPriority());
+        task.setDueDate(request.getDueDate());
+        task.setDone(false);
+
+        Task savedTask = taskRepository.save(task);
+
+        return convertToResponse(savedTask);
     }
 
-    @Transactional
-    public TaskResponse updateTask(Long userId, Long taskId, TaskRequest request) {
-        Task task = getOwnedTask(userId, taskId);
-        applyFields(task, request);
-        if (request.done() != null) {
-            task.setDone(request.done());
-        }
-        return TaskResponse.from(taskRepository.save(task));
+    // Update existing task
+    public TaskResponse updateTask(Long userId, Long taskId,
+                                   TaskRequest request) {
+
+        Task task = getTask(userId, taskId);
+
+        task.setTitle(request.getTitle().trim());
+        task.setDescription(request.getDescription());
+        task.setCategory(request.getCategory());
+        task.setPriority(request.getPriority());
+        task.setDueDate(request.getDueDate());
+
+        Task updatedTask = taskRepository.save(task);
+
+        return convertToResponse(updatedTask);
     }
 
-    @Transactional
+    // Toggle completed/pending status
     public TaskResponse toggleTask(Long userId, Long taskId) {
-        Task task = getOwnedTask(userId, taskId);
-        task.setDone(!Boolean.TRUE.equals(task.getDone()));
-        return TaskResponse.from(taskRepository.save(task));
+
+        Task task = getTask(userId, taskId);
+
+        task.setDone(!task.isDone());
+
+        Task updatedTask = taskRepository.save(task);
+
+        return convertToResponse(updatedTask);
     }
 
-    @Transactional
+    // Delete task
     public void deleteTask(Long userId, Long taskId) {
-        Task task = getOwnedTask(userId, taskId);
+
+        Task task = getTask(userId, taskId);
+
         taskRepository.delete(task);
     }
 
-    private Task getOwnedTask(Long userId, Long taskId) {
-        return taskRepository.findByIdAndUserId(taskId, userId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Task not found."));
+    // Find task belonging to particular user
+    private Task getTask(Long userId, Long taskId) {
+
+        return taskRepository.findByIdAndUser_Id(taskId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Task not found with ID: " + taskId
+                        )
+                );
     }
 
-    private void applyFields(Task task, TaskRequest request) {
-        task.setTitle(request.title().trim());
-        task.setDescription(request.description() != null ? request.description().trim() : "");
-        task.setCategory(request.category() != null && !request.category().isBlank()
-                ? request.category().trim()
-                : "Work");
-        task.setPriority(request.priority() != null && !request.priority().isBlank()
-                ? request.priority().trim()
-                : "Medium");
-        task.setDueDate(request.dueDate());
+    // Convert entity to response DTO
+    private TaskResponse convertToResponse(Task task) {
+
+        return new TaskResponse(
+                task.getId(),
+                task.getTitle(),
+                task.getDescription(),
+                task.getCategory(),
+                task.getPriority(),
+                task.getDueDate(),
+                task.isDone(),
+                task.getCreatedAt(),
+                task.getUpdatedAt()
+        );
     }
 }

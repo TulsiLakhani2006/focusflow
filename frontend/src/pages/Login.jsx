@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, Navigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import { useAuth } from "../context/AuthContext";
 import { Mail, Lock, ArrowRight } from "lucide-react";
 
 export default function Login() {
-  const navigate = useNavigate();
   const { user, login } = useAuth();
+
+if (user) {
+  return <Navigate to="/dashboard" replace />;
+}
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -14,11 +17,11 @@ export default function Login() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    if (user) {
-      navigate("/dashboard", { replace: true });
-    }
-  }, [user, navigate]);
+  // useEffect(() => {
+  //   if (user) {
+  //     navigate("/dashboard", { replace: true });
+  //   }
+  // }, [user, navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -28,7 +31,6 @@ export default function Login() {
 
     try {
       await login({ email: email.trim(), password });
-      navigate("/dashboard");
     } catch (err) {
       setError(err.message || "Invalid email or password.");
     } finally {

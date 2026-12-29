@@ -8,7 +8,9 @@ import {
   UserCircle2,
   LogOut,
   Zap,
+  CalendarDays,
 } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Sidebar() {
@@ -21,7 +23,13 @@ export default function Sidebar() {
     { name: "Digital Clock", icon: Clock3, path: "/clock" },
     { name: "Focus Timer", icon: Timer, path: "/focus-timer" },
     { name: "My Tasks", icon: CheckSquare, path: "/tasks" },
+    { name: "Daily Scheduler", icon: CalendarDays, path: "/scheduler" },
     { name: "Profile", icon: UserCircle2, path: "/profile" },
+    {
+    name: "Motivation",
+    path: "/motivation",
+    icon: Lightbulb
+},
   ];
 
   const handleLogout = async () => {
@@ -41,9 +49,12 @@ export default function Sidebar() {
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-fuchsia-500">
           <Target size={23} />
         </div>
+
         <div>
           <span className="text-xl font-bold tracking-tight">FocusFlow</span>
-          <p className="text-[10px] text-indigo-300">Spring Boot + MySQL</p>
+          <p className="text-[10px] text-indigo-300">
+            Spring Boot + MySQL
+          </p>
         </div>
       </div>
 
@@ -54,7 +65,10 @@ export default function Sidebar() {
       <nav className="relative flex gap-2 overflow-x-auto lg:flex-col">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const active = location.pathname === item.path;
+
+          const active =
+            location.pathname === item.path ||
+            location.pathname.startsWith(item.path + "/");
 
           return (
             <button
@@ -78,13 +92,18 @@ export default function Sidebar() {
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-500 font-bold text-slate-950">
             {(user?.name || "U").charAt(0).toUpperCase()}
           </div>
+
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{user?.name || "User"}</p>
+            <p className="truncate text-sm font-semibold">
+              {user?.name || "User"}
+            </p>
+
             <p className="truncate text-xs text-indigo-200">
               {user?.jobTitle || "Employee"}
             </p>
           </div>
         </div>
+
         <div className="mt-3 flex items-center gap-1.5 text-[11px] text-cyan-200">
           <Zap size={13} />
           <span>Small steps lead to big results.</span>

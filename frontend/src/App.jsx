@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
@@ -7,14 +8,21 @@ import DigitalClock from "./pages/DigitalClock";
 import FocusTimer from "./pages/FocusTimer";
 import MyTasks from "./pages/MyTasks";
 import Profile from "./pages/Profile";
+import Motivation from "./pages/Motivation";
+
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   return (
     <Routes>
+      {/* Default page: Login */}
+      <Route path="/" element={<Navigate to="/login" replace />} />
+
+      {/* Public routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
+      {/* Protected routes */}
       <Route
         path="/dashboard"
         element={
@@ -60,6 +68,16 @@ function App() {
         }
       />
 
+      <Route
+        path="/motivation"
+        element={
+          <ProtectedRoute>
+            <Motivation />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Unknown routes */}
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
