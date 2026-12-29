@@ -24,12 +24,13 @@ export default function Sidebar() {
     { name: "Focus Timer", icon: Timer, path: "/focus-timer" },
     { name: "My Tasks", icon: CheckSquare, path: "/tasks" },
     { name: "Daily Scheduler", icon: CalendarDays, path: "/scheduler" },
-    { name: "Profile", icon: UserCircle2, path: "/profile" },
     {
     name: "Motivation",
     path: "/motivation",
     icon: Lightbulb
 },
+    { name: "Profile", icon: UserCircle2, path: "/profile" },
+    
   ];
 
   const handleLogout = async () => {

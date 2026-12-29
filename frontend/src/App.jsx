@@ -9,20 +9,25 @@ import FocusTimer from "./pages/FocusTimer";
 import MyTasks from "./pages/MyTasks";
 import Profile from "./pages/Profile";
 import Motivation from "./pages/Motivation";
+import Scheduler from "./pages/Scheduler";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
   return (
     <Routes>
+
       {/* Default page: Login */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route
+        path="/"
+        element={<Navigate to="/login" replace />}
+      />
 
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* Protected routes */}
+      {/* Dashboard */}
       <Route
         path="/dashboard"
         element={
@@ -32,6 +37,7 @@ function App() {
         }
       />
 
+      {/* Digital Clock */}
       <Route
         path="/clock"
         element={
@@ -41,6 +47,7 @@ function App() {
         }
       />
 
+      {/* Focus Timer */}
       <Route
         path="/focus-timer"
         element={
@@ -50,6 +57,7 @@ function App() {
         }
       />
 
+      {/* My Tasks */}
       <Route
         path="/tasks"
         element={
@@ -59,6 +67,17 @@ function App() {
         }
       />
 
+      {/* Daily Scheduler */}
+      <Route
+        path="/scheduler"
+        element={
+          <ProtectedRoute>
+            <Scheduler />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Profile */}
       <Route
         path="/profile"
         element={
@@ -68,6 +87,7 @@ function App() {
         }
       />
 
+      {/* Motivation */}
       <Route
         path="/motivation"
         element={
@@ -78,7 +98,11 @@ function App() {
       />
 
       {/* Unknown routes */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route
+        path="*"
+        element={<Navigate to="/login" replace />}
+      />
+
     </Routes>
   );
 }
